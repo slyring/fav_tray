@@ -24,7 +24,7 @@ struct Cli {
     tray: bool,
 }
 
-    #[derive(Subcommand)]
+#[derive(Subcommand)]
 enum Commands {
     /// Add an application path to the shortcuts list
     Add { path: PathBuf },
@@ -125,10 +125,15 @@ fn broadcast_env_change() -> Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use winapi::shared::minwindef::LPARAM;
     use winapi::shared::minwindef::UINT;
-    use winapi::um::winuser::{SendMessageTimeoutW, SMTO_ABORTIFHUNG, HWND_BROADCAST, WM_SETTINGCHANGE};
+    use winapi::um::winuser::{
+        SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
+    };
 
     // lparam should point to the wide string "Environment"
-    let s: Vec<u16> = OsStr::new("Environment").encode_wide().chain(std::iter::once(0)).collect();
+    let s: Vec<u16> = OsStr::new("Environment")
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
     let lparam = s.as_ptr() as LPARAM;
 
     unsafe {
@@ -146,7 +151,6 @@ fn broadcast_env_change() -> Result<()> {
 
     Ok(())
 }
-
 
 fn add_shortcut(path: PathBuf) -> Result<()> {
     let mut list = read_shortcuts()?;
@@ -205,7 +209,9 @@ fn run_path(path: &str) {
 
 fn install_self() -> Result<()> {
     let exe = env::current_exe()?;
-    let exe_name = exe.file_name().ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
+    let exe_name = exe
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
     let local = env::var("LOCALAPPDATA")?;
     let install_dir = PathBuf::from(local).join("FavTray");
     std::fs::create_dir_all(&install_dir)?;
@@ -220,8 +226,8 @@ fn install_self() -> Result<()> {
 
     // create Start Menu shortcut
     let appdata = env::var("APPDATA")?;
-    let start_menu = PathBuf::from(appdata)
-        .join("Microsoft\\Windows\\Start Menu\\Programs\\FavTray");
+    let start_menu =
+        PathBuf::from(appdata).join("Microsoft\\Windows\\Start Menu\\Programs\\FavTray");
     std::fs::create_dir_all(&start_menu)?;
     let lnk = start_menu.join("FavTray.lnk");
 
@@ -243,11 +249,15 @@ fn install_self() -> Result<()> {
 
     // register uninstall entry in HKCU
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let (unkey, _disp) = hkcu.create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FavTray")?;
+    let (unkey, _disp) =
+        hkcu.create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FavTray")?;
     unkey.set_value("DisplayName", &"FavTray")?;
     let uninstall_string = format!("\"{}\" SelfUninstall", dest.display());
     unkey.set_value("UninstallString", &uninstall_string)?;
-    unkey.set_value("InstallLocation", &install_dir.to_string_lossy().to_string())?;
+    unkey.set_value(
+        "InstallLocation",
+        &install_dir.to_string_lossy().to_string(),
+    )?;
     unkey.set_value("DisplayIcon", &dest.to_string_lossy().to_string())?;
 
     // Enable autorun from the installed location
@@ -262,24 +272,33 @@ fn uninstall_self() -> Result<()> {
     let local = env::var("LOCALAPPDATA")?;
     let install_dir = PathBuf::from(local).join("FavTray");
     let exe = env::current_exe()?;
-    let exe_name = exe.file_name().ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
+    let exe_name = exe
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
     let installed_exe = install_dir.join(exe_name);
 
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
 
     // Remove autorun
-    if let Ok(run) = hkcu.open_subkey_with_flags("Software\\Microsoft\\Windows\\CurrentVersion\\Run", KEY_WRITE) {
+    if let Ok(run) = hkcu.open_subkey_with_flags(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        KEY_WRITE,
+    ) {
         let _ = run.delete_value(RUN_VALUE_NAME);
     }
 
     // Remove uninstall registry key
-    if let Ok(un) = hkcu.open_subkey_with_flags("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", KEY_WRITE) {
+    if let Ok(un) = hkcu.open_subkey_with_flags(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+        KEY_WRITE,
+    ) {
         let _ = un.delete_subkey("FavTray");
     }
 
     // remove Start Menu shortcut
     if let Ok(appdata) = env::var("APPDATA") {
-        let base = PathBuf::from(&appdata).join("Microsoft\\Windows\\Start Menu\\Programs\\FavTray");
+        let base =
+            PathBuf::from(&appdata).join("Microsoft\\Windows\\Start Menu\\Programs\\FavTray");
         let lnk = base.join("FavTray.lnk");
         let _ = std::fs::remove_file(&lnk);
         // try remove folder
@@ -308,7 +327,9 @@ fn uninstall_self() -> Result<()> {
     );
     std::fs::write(&script, cmd)?;
     // spawn the script detached
-    let _ = Command::new("cmd").args(["/C", &script.to_string_lossy()]).spawn()?;
+    let _ = Command::new("cmd")
+        .args(["/C", &script.to_string_lossy()])
+        .spawn()?;
     println!("Uninstall will complete after the app exits");
     // exit current process to allow removal
     std::process::exit(0);
@@ -325,7 +346,9 @@ fn is_installed() -> Result<bool> {
     let local = env::var("LOCALAPPDATA").unwrap_or_default();
     let install_dir = PathBuf::from(local).join("FavTray");
     let exe = env::current_exe()?;
-    let exe_name = exe.file_name().ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
+    let exe_name = exe
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
     let installed_exe = install_dir.join(exe_name);
 
     Ok(un_exists || installed_exe.exists())
@@ -357,9 +380,37 @@ fn run_tray() -> Result<()> {
 
     // ── App ───────────────────────────────────────────
     tray.add_label("App")?;
-    match is_installed() {
-        Ok(true) => tray.add_menu_item("Uninstall", || { let _ = uninstall_self(); })?,
-        _        => tray.add_menu_item("Install",   || { let _ = install_self();   })?,
+    // Add Install/Uninstall which relaunch the app after action so the menu refreshes
+    if is_installed().unwrap_or(false) {
+        tray.add_menu_item("Uninstall", || {
+            // perform uninstall; if it returns normally, relaunch to refresh menu
+            let _ = (|| -> Result<()> {
+                uninstall_self()?;
+                // Relaunch current exe to refresh tray (if uninstall didn't exit the process)
+                let exe = env::current_exe()?;
+                let _ = Command::new(exe).spawn();
+                std::process::exit(0);
+            })();
+        })?;
+    } else {
+        tray.add_menu_item("Install", || {
+            // perform install then launch installed exe and exit current process
+            let _ = (|| -> Result<()> {
+                install_self()?;
+                // determine installed exe path
+                let exe = env::current_exe()?;
+                let exe_name = exe
+                    .file_name()
+                    .ok_or_else(|| anyhow::anyhow!("invalid exe name"))?;
+                let local = env::var("LOCALAPPDATA")?;
+                let installed = PathBuf::from(local).join("FavTray").join(exe_name);
+                if installed.exists() {
+                    let _ = Command::new(installed).spawn();
+                    std::process::exit(0);
+                }
+                Ok(())
+            })();
+        })?;
     }
     tray.inner_mut().add_separator()?;
 
@@ -369,8 +420,6 @@ fn run_tray() -> Result<()> {
         std::thread::sleep(std::time::Duration::from_secs(60));
     }
 }
-
-
 
 // ════════════════════════════════════════════════════════════════════════════
 // Manage Shortcuts window — native Win32 dialog
@@ -389,20 +438,23 @@ thread_local! {
 fn to_wide_nul(s: &str) -> Vec<u16> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
-    OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    OsStr::new(s)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
-const MGR_IDC_LIST:   u16 = 100;
-const MGR_IDC_ADD:    u16 = 101;
+const MGR_IDC_LIST: u16 = 100;
+const MGR_IDC_ADD: u16 = 101;
 const MGR_IDC_REMOVE: u16 = 102;
-const MGR_IDC_SAVE:   u16 = 103;
+const MGR_IDC_SAVE: u16 = 103;
 const MGR_IDC_CANCEL: u16 = 104;
 
 unsafe extern "system" fn manage_wnd_proc(
     hwnd: winapi::shared::windef::HWND,
-    msg:  winapi::shared::minwindef::UINT,
-    wp:   winapi::shared::minwindef::WPARAM,
-    lp:   winapi::shared::minwindef::LPARAM,
+    msg: winapi::shared::minwindef::UINT,
+    wp: winapi::shared::minwindef::WPARAM,
+    lp: winapi::shared::minwindef::LPARAM,
 ) -> winapi::shared::minwindef::LRESULT {
     use winapi::shared::minwindef::LOWORD;
     use winapi::shared::windef::HMENU;
@@ -566,7 +618,7 @@ unsafe extern "system" fn manage_wnd_proc(
             match LOWORD(wp as u32) {
                 MGR_IDC_ADD => {
                     if let Ok(Some(path)) =
-                        native_dialog::FileDialog::new().show_open_single_file()
+                        native_dialog::FileDialogBuilder::default().open_single_file().show()
                     {
                         MANAGE_LIST_HW.with(|c| {
                             let list = c.get() as winapi::shared::windef::HWND;
@@ -667,8 +719,10 @@ fn open_manage_window() {
             title.as_ptr(),
             // Make the manage window resizable with maximize box
             WS_OVERLAPPEDWINDOW,
-            CW_USEDEFAULT, CW_USEDEFAULT,
-            420, 335,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            420,
+            335,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             hmod,
@@ -724,7 +778,13 @@ fn run_selfsign() -> Result<()> {
     let sign_cmd = r#"$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -like 'CN=FavTray (dev)*' } | Select-Object -First 1; if ($cert) { Set-AuthenticodeSignature -FilePath 'scripts\selfsign.ps1' -Certificate $cert } else { Write-Error 'Cert not found' }"#;
 
     let status2 = Command::new("powershell")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", sign_cmd])
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            sign_cmd,
+        ])
         .status()?;
 
     if status2.success() {
@@ -735,4 +795,3 @@ fn run_selfsign() -> Result<()> {
 
     Ok(())
 }
-
