@@ -4,6 +4,7 @@ This small Rust project provides a Windows system-tray scaffold to store and qui
 
 Features
 - Tray-mode scaffold (use `--tray`) — shows a tray icon and menu (basic)
+- Tray UI: `Manage` (opens a resizable DOS-styled window to Add/Remove favorites), `Install` (self-install to user profile and autorun), `Uninstall` (remove install and autorun), and `Exit`.
 - Store list of application shortcuts in the user environment (HKCU\\Environment value `FAV_TRAY_APPS` as JSON)
 - CLI helpers to add/remove/list/run shortcuts
 - Autorun install/uninstall (HKCU Run key)
